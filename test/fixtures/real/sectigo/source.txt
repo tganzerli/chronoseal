@@ -1,0 +1,3 @@
+url=http://timestamp.sectigo.com
+fetched=2026-12-01T19:29:38Z
+message=chronoseal real-TSA fixture
