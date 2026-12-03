@@ -16,7 +16,8 @@ const int _maxDepth = 8;
 const int _maxSignatureChecks = 64;
 
 /// Builds and validates the path from [leaf] to one of [roots], using [intermediates] (normally the certificates
-/// carried in the token, never trusted on their own) and checking every certificate at [at].
+/// carried in the token, never trusted on their own) and checking every certificate at [at] and at each time in
+/// [alsoAt] (an evidence record requires a timestamp's path to be valid also when the next timestamp was made).
 ///
 /// Returns the path, leaf first and the trusted root last.
 List<X509Certificate> buildChain({
@@ -24,6 +25,7 @@ List<X509Certificate> buildChain({
   required List<X509Certificate> intermediates,
   required List<X509Certificate> roots,
   required DateTime at,
+  List<DateTime> alsoAt = const [],
 }) {
   if (roots.isEmpty) {
     throw TimeStampVerificationException(
@@ -119,12 +121,14 @@ List<X509Certificate> buildChain({
         );
       }
     }
-    if (!cert.isValidAt(at)) {
-      throw TimeStampVerificationException(
-        VerificationFailure.certificateNotValidAtTime,
-        'certificate serial ${cert.serialNumber} is valid from ${cert.notBefore} to ${cert.notAfter}, '
-        'not at $at',
-      );
+    for (final t in [at, ...alsoAt]) {
+      if (!cert.isValidAt(t)) {
+        throw TimeStampVerificationException(
+          VerificationFailure.certificateNotValidAtTime,
+          'certificate serial ${cert.serialNumber} is valid from ${cert.notBefore} to ${cert.notAfter}, '
+          'not at $t',
+        );
+      }
     }
   }
 

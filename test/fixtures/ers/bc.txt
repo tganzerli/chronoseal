@@ -1,0 +1,15 @@
+bouncycastle 1.87, openjdk version "21.0.9" 2025-10-21
+chronoseal_1.ers expected-digest: OK
+chronoseal_1.ers other-digest: FAIL
+chronoseal_2.ers expected-digest: OK
+chronoseal_2.ers other-digest: FAIL
+chronoseal_3.ers expected-digest: OK
+chronoseal_3.ers other-digest: FAIL
+bc_2.ers expected-digest: OK
+bc_2.ers other-digest: FAIL
+bc_3.ers expected-digest: OK
+bc_3.ers other-digest: FAIL
+skip_middle.ers expected-digest: OK
+skip_middle.ers other-digest: FAIL
+broken_link.ers expected-digest: FAIL
+swapped_order.ers expected-digest: FAIL

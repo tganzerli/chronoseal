@@ -1,8 +1,9 @@
 name: chronoseal
 description: >
-  RFC 3161 timestamps in pure Dart: build requests and verify responses
-  offline against trust anchors pinned by the caller.
-version: 0.1.0
+  RFC 3161 timestamps in pure Dart: build requests, verify responses
+  offline against pinned trust anchors, and renew them as RFC 4998
+  evidence records.
+version: 0.2.0
 
 repository: https://github.com/tganzerli/chronoseal
 topics:

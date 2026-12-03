@@ -40,11 +40,33 @@ enum VerificationFailure {
   /// R13: an issuing certificate is not a CA (basicConstraints, pathLenConstraint, keyUsage).
   invalidIssuer,
 
-  /// R14: a certificate in the chain is not valid at the timestamp's genTime.
+  /// R14: a certificate in the chain is not valid at the timestamp's genTime (in an evidence record, also at the
+  /// genTime of the next timestamp, or at the time the caller passed for the last one).
   certificateNotValidAtTime,
 
   /// R15: a certificate carries a critical extension this verifier does not process.
   unknownCriticalExtension,
+
+  /// E1: an evidence record (RFC 4998) is not the expected shape: version other than 1, empty chain, hash values of
+  /// the wrong length.
+  malformedEvidenceRecord,
+
+  /// E1: an evidence record uses a part this package does not verify: more than one ArchiveTimeStampChain (hash-tree
+  /// renewal), cryptoInfos or encryptionInfo.
+  unsupportedEvidenceRecord,
+
+  /// E2: the hash algorithm differs between archive timestamps of the chain, between an archive timestamp and its
+  /// timestamp, or is missing from the record's digestAlgorithms.
+  evidenceHashAlgorithmMismatch,
+
+  /// E3: the first archive timestamp does not cover the data digest the caller expected.
+  evidenceDataMismatch,
+
+  /// E4: an archive timestamp does not cover the timestamp of the one before it.
+  evidenceChainBroken,
+
+  /// E5: the timestamps of the chain are not in strictly increasing genTime order.
+  evidenceTimeOrder,
 }
 
 /// Thrown when a timestamp request, response or token does not pass verification.

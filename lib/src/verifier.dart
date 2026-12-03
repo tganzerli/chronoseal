@@ -68,7 +68,8 @@ final class TimeStampVerifier {
           VerificationFailure.unexpectedContent,
           'granted response without a token');
     }
-    return _verifyToken(token, digest, hashAlgorithm, nonce, extraCertificates);
+    return _verifyToken(
+        token, digest, hashAlgorithm, nonce, extraCertificates, const []);
   }
 
   /// Verifies a bare timestamp token (the ContentInfo inside a TimeStampResp).
@@ -80,7 +81,7 @@ final class TimeStampVerifier {
     List<X509Certificate> extraCertificates = const [],
   }) =>
       _verifyToken(DerObject.parse(tokenDer), digest, hashAlgorithm, nonce,
-          extraCertificates);
+          extraCertificates, const []);
 
   VerifiedTimeStamp _verifyToken(
     DerObject token,
@@ -88,6 +89,7 @@ final class TimeStampVerifier {
     HashAlgorithm hashAlgorithm,
     BigInt? nonce,
     List<X509Certificate> extra,
+    List<DateTime> chainAlsoAt,
   ) {
     // R3: SignedData over a TSTInfo, one signer.
     final sd = SignedData.fromContentInfo(token);
@@ -182,12 +184,25 @@ final class TimeStampVerifier {
       );
     }
 
-    // R12–R15: the chain, at genTime.
+    // R12–R15: the chain, at genTime (and at the evidence-record times, when given).
     final chain = buildChain(
         leaf: signer,
         intermediates: pool,
         roots: trustedRoots,
-        at: tst.genTime);
+        at: tst.genTime,
+        alsoAt: chainAlsoAt);
     return VerifiedTimeStamp._(tst, List.unmodifiable(chain));
   }
 }
+
+/// Package-internal (not exported): [TimeStampVerifier.verifyToken] over an already parsed token, with the
+/// certification path also required to be valid at each time in [chainAlsoAt].
+VerifiedTimeStamp verifyTokenAlsoAt(
+  TimeStampVerifier verifier,
+  DerObject token, {
+  required Uint8List digest,
+  required HashAlgorithm hashAlgorithm,
+  required List<DateTime> chainAlsoAt,
+}) =>
+    verifier._verifyToken(
+        token, digest, hashAlgorithm, null, const [], chainAlsoAt);

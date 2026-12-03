@@ -54,8 +54,47 @@ per rule. It never returns a partial result.
   is parsed for shape but not interpreted.
 - **No trust anchors are bundled.** Pin the root of each TSA you use, and check its fingerprint when you do.
 
-`chainNotAfter` is the earliest expiry in the path. Long-term evidence must be renewed before it (RFC 4998); this
-package does not do renewal yet.
+`chainNotAfter` is the earliest expiry in the path. Long-term evidence must be renewed before it: see below.
+
+## Long-term evidence (RFC 4998)
+
+A timestamp proves its date only while its certificates are valid. An **evidence record** (RFC 4998) keeps the proof
+alive: before the newest timestamp's certificates expire, a new timestamp is made over the earlier ones, and each
+timestamp is accepted if its path was valid when the next one was made.
+
+```dart
+// Day one: nothing changes. Keep the .tsr; it is the first link of the record.
+var record = EvidenceRecord.fromTimeStamp(tsr);
+
+// Before `renewBefore` (say, a year ahead): stamp the record again and keep the new bytes next to the old ones.
+final request = TimeStampRequest(digest: record.renewalDigest(), hashAlgorithm: record.hashAlgorithm);
+record = record.renew(await TsaClient(tsaUrl).request(request));
+final ers = record.encode(); // DER EvidenceRecord; `.ers` is a common extension (none is registered)
+
+// Any time later, offline, with only the file, the data digest and your pinned roots:
+final evidence = EvidenceRecordVerifier(trustedRoots: roots).verify(ers, digest: sha256Digest, at: DateTime.now());
+print('existed at ${evidence.provenAt}; renew before ${evidence.renewBefore}');
+```
+
+`renew` checks only that the new timestamp covers `renewalDigest()` with the chain's algorithm and is newer; `parse`
+checks only the shape. `EvidenceRecordVerifier` checks everything. Pass `at` (now): without it, a record whose newest
+certificates have expired still verifies.
+
+| Reason | Rule |
+|---|---|
+| `malformedEvidenceRecord` | version 1, a non-empty chain, hash values of the chain's length |
+| `unsupportedEvidenceRecord` | one ArchiveTimeStampChain, no `cryptoInfos` or `encryptionInfo`, no hash-tree list above the first with more than one value |
+| `evidenceHashAlgorithmMismatch` | one hash algorithm for every archive timestamp and its timestamp, listed in `digestAlgorithms` |
+| `evidenceDataMismatch` | the first timestamp covers your data digest (directly or through its reduced hash tree) |
+| `evidenceChainBroken` | each later timestamp covers the DER ContentInfo of the one before it |
+| `evidenceTimeOrder` | genTime strictly increases along the chain |
+| every rule above | each timestamp passes all of them, its path also valid at the next timestamp's genTime; the newest one's, at `at` when given |
+
+A renewal covers **every** earlier timestamp of the chain (their hashes, sorted, in the first list of its reduced
+hash tree), as Bouncy Castle does; a record whose renewals cover only the timestamp before also verifies.
+
+Not supported: **hash-tree renewal** (a second chain, needed only when the hash algorithm itself weakens), records
+over several data objects, and `cryptoInfos`/`encryptionInfo`. Such records are refused, not accepted unverified.
 
 ## Tested against
 
@@ -64,10 +103,14 @@ package does not do renewal yet.
   Sectigo signs with ESS v1 listing the signer and its path, cross-certified to USERTrust; it verifies.
 - `openssl ts -verify` agrees with the suite on every positive fixture and on the negative ones it checks
   (`tool/crosscheck_openssl.sh`).
+- Evidence records: local TSAs, one of them expiring between two timestamps, with one negative fixture per rule
+  (`tool/make_ers_fixtures.sh`); a DigiCert timestamp renewed by GlobalSign (`tool/fetch_real_renewal.sh`); and
+  Bouncy Castle 1.87 (`org.bouncycastle.tsp.ers`), which accepts the records this package writes, refuses the
+  tampered ones, and writes records this package verifies and renews (`tool/crosscheck_bc/run.sh`, Java 17+).
 - Hostile input: byte mutations of every fixture, deep nesting, and a chain of certificates that sign each other end
   in `TimeStampVerificationException`, never in another error, and quickly.
 
-The suite reads recorded fixtures only; it needs neither network nor OpenSSL.
+The suite reads recorded fixtures only; it needs neither network, OpenSSL nor Java.
 
 ## License
 
